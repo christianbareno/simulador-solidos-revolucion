@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador de Sólidos de Revolución</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <!-- Three.js r128 (las versiones >= r160 ya no incluyen build/three.min.js) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://www.geogebra.org/apps/deployggb.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel-alt: #263349; --border: #334155;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --accent-hover: #0284c7;
+      --success: #22c55e; --warning: #f59e0b; --danger: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+    header h1 { font-size: 1.25rem; font-weight: 700; color: var(--accent); }
+    .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .tab-btn { background: var(--bg); color: var(--muted); border: 1px solid var(--border); padding: 0.55rem 1rem; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+    .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    main { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 1.25rem; padding: 1.25rem; flex: 1; }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .column { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+    .card h2 { font-size: 1.05rem; margin-bottom: 0.85rem; color: var(--accent); display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .enunciado-box { background: var(--panel-alt); border-left: 4px solid var(--accent); padding: 1rem; border-radius: 6px; line-height: 1.6; font-size: 0.95rem; overflow-x: auto; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.85rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.3rem; }
+    input, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.65rem; font-size: 0.92rem; }
+    input[type="range"] { padding: 0; accent-color: var(--accent); cursor: pointer; }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .poly-group { background: var(--panel-alt); padding: 0.85rem; border-radius: 8px; margin-top: 0.75rem; }
+    .poly-coeffs { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+    .coeff-item { display: flex; align-items: center; gap: 0.3rem; background: var(--bg); padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); }
+    .coeff-item input { width: 65px; border: none; padding: 0.2rem; text-align: center; }
+    .btn-primary { background: var(--accent); color: #0f172a; border: none; padding: 0.7rem 1.2rem; border-radius: 8px; font-weight: 700; cursor: pointer; width: 100%; margin-top: 1rem; font-size: 0.95rem; transition: background 0.2s; }
+    .btn-primary:hover { background: var(--accent-hover); color: #fff; }
+    .btn-secondary { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 600; }
+    .btn-secondary:hover, .btn-secondary.active { border-color: var(--accent); color: var(--accent); }
+    .error-box { display: none; margin-top: 0.85rem; background: rgba(127, 29, 29, 0.35); border: 1px solid #991b1b; color: #fecaca; padding: 0.65rem 0.8rem; border-radius: 8px; font-size: 0.85rem; line-height: 1.4; }
+    .results-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-bottom: 1rem; }
+    .metric { background: var(--panel-alt); padding: 0.85rem; border-radius: 8px; border: 1px solid var(--border); }
+    .metric span { display: block; font-size: 0.8rem; color: var(--muted); }
+    .metric strong { font-size: 1.15rem; color: var(--success); margin-top: 0.25rem; display: block; }
+    .step-item { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; margin-bottom: 0.75rem; }
+    .step-title { font-weight: 700; color: var(--warning); font-size: 0.9rem; margin-bottom: 0.4rem; }
+    .step-math { overflow-x: auto; padding: 0.35rem 0; font-size: 0.98rem; }
+    .viewer-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .viewer-mode-group { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .viewer-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; background: var(--panel-alt); padding: 0.75rem; border-radius: 8px; margin-bottom: 0.75rem; }
+    #canvas-3d-container { height: 330px; background: #090e1a; border: 1px solid var(--border); border-radius: 10px; position: relative; overflow: hidden; cursor: grab; touch-action: none; }
+    #canvas-3d-container:active { cursor: grabbing; }
+    .viewer-hint { position: absolute; bottom: 8px; left: 10px; font-size: 0.75rem; color: var(--muted); background: rgba(15, 23, 42, 0.75); padding: 0.2rem 0.5rem; border-radius: 4px; pointer-events: none; }
+    #ggb-status-msg { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.5rem; }
+    #ggb-container { min-height: 360px; background: #0b1120; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .ggb-fallback { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 1rem; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>📐 Sólidos de Revolución — Cálculo Integral</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-method="discos">1. Método de Discos</button>
+      <button class="tab-btn" data-method="arandelas">2. Método de Arandelas</button>
+      <button class="tab-btn" data-method="cascarones">3. Cascarones Cilíndricos</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="column">
+      <section class="card">
+        <h2>Enunciado del Problema</h2>
+        <div class="enunciado-box" id="enunciado-texto"></div>
+      </section>
+
+      <section class="card">
+        <h2>Configuración de Funciones y Límites</h2>
+        <div class="grid-3">
+          <div>
+            <label>Límite inferior (a)</label>
+            <input type="number" id="lim-a" value="0" step="0.5">
+          </div>
+          <div>
+            <label>Límite superior (b)</label>
+            <input type="number" id="lim-b" value="2" step="0.5">
+          </div>
+          <div>
+            <label id="lbl-eje">Eje de giro (y = c)</label>
+            <input type="number" id="eje-c" value="0" step="0.5">
+          </div>
+        </div>
+
+        <div class="poly-group">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.9rem;">Función principal f(x)</strong>
+            <select id="deg-f" style="width:auto;">
+              <option value="0">Grado 0 (Constante)</option>
+              <option value="1">Grado 1 (Lineal)</option>
+              <option value="2" selected>Grado 2 (Cuadrática)</option>
+              <option value="3">Grado 3 (Cúbica)</option>
+              <option value="4">Grado 4</option>
+              <option value="5">Grado 5</option>
+              <option value="6">Grado 6</option>
+            </select>
+          </div>
+          <div class="poly-coeffs" id="coeffs-f"></div>
+        </div>
+
+        <div class="poly-group" id="group-g" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.9rem;">Función inferior g(x)</strong>
+            <select id="deg-g" style="width:auto;">
+              <option value="0" selected>Grado 0 (Constante)</option>
+              <option value="1">Grado 1 (Lineal)</option>
+              <option value="2">Grado 2 (Cuadrática)</option>
+              <option value="3">Grado 3 (Cúbica)</option>
+              <option value="4">Grado 4</option>
+              <option value="5">Grado 5</option>
+              <option value="6">Grado 6</option>
+            </select>
+          </div>
+          <div class="poly-coeffs" id="coeffs-g"></div>
+        </div>
+
+        <div class="error-box" id="msg-error"></div>
+        <button class="btn-primary" id="btn-calcular">Calcular y Generar Paso a Paso</button>
+      </section>
+
+      <section class="card">
+        <h2>Resolución Analítica Paso a Paso</h2>
+        <div class="results-summary">
+          <div class="metric">
+            <span>Volumen Exacto (en términos de π)</span>
+            <strong id="vol-exacto">—</strong>
+          </div>
+          <div class="metric">
+            <span>Volumen Aproximado (u³)</span>
+            <strong id="vol-decimal">—</strong>
+          </div>
+        </div>
+        <div id="pasos-container"></div>
+      </section>
+    </div>
+
+    <div class="column">
+      <section class="card">
+        <h2>Visualización 3D del Sólido</h2>
+
+        <div class="viewer-toolbar">
+          <div class="viewer-mode-group">
+            <button class="btn-secondary active" data-view="solido">Sólido</button>
+            <button class="btn-secondary" data-view="riemann">Riemann (n)</button>
+            <button class="btn-secondary" data-view="diferencial">Diferencial</button>
+          </div>
+          <div style="display:flex; gap:0.4rem;">
+            <button class="btn-secondary" id="btn-autorotate">Auto-girar: OFF</button>
+            <button class="btn-secondary" id="btn-reset-cam">Centrar</button>
+          </div>
+        </div>
+
+        <div class="viewer-sliders">
+          <div>
+            <label>Ángulo de giro: <strong id="lbl-angulo">360°</strong></label>
+            <input type="range" id="slider-angulo" min="15" max="360" step="5" value="360">
+          </div>
+          <div id="slider-extra-wrap" style="display:none;">
+            <label id="lbl-extra">Particiones Riemann (n): <strong>16</strong></label>
+            <input type="range" id="slider-extra" min="4" max="60" step="1" value="16">
+          </div>
+        </div>
+
+        <div id="canvas-3d-container">
+          <div class="viewer-hint">Arrastra para rotar • Rueda para zoom • Línea ámbar = eje de giro</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>Gráfica 2D en GeoGebra</span>
+          <button class="btn-secondary" id="btn-sync-ggb">Sincronizar GeoGebra</button>
+        </h2>
+        <div id="ggb-status-msg">Cargando applet de GeoGebra...</div>
+        <div id="ggb-container"><div id="ggb-applet"></div></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. MOTOR DE POLINOMIOS (coef[i] = coeficiente de x^i)
+    // ==========================================
+    const Poly = {
+      trim(p) {
+        const res = [...p];
+        while (res.length > 1 && Math.abs(res[res.length - 1]) < 1e-10) res.pop();
+        return res.length ? res : [0];
+      },
+      sub(a, b) {
+        const len = Math.max(a.length, b.length);
+        const res = new Array(len).fill(0);
+        for (let i = 0; i < len; i++) res[i] = (a[i] || 0) - (b[i] || 0);
+        return this.trim(res);
+      },
+      mul(a, b) {
+        const res = new Array(a.length + b.length - 1).fill(0);
+        for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) res[i + j] += a[i] * b[j];
+        return this.trim(res);
+      },
+      square(a) { return this.mul(a, a); },
+      integrate(p) {
+        const res = [0];
+        for (let i = 0; i < p.length; i++) res.push(p[i] / (i + 1));
+        return this.trim(res);
+      },
+      eval(p, x) {
+        let r = 0;
+        for (let i = p.length - 1; i >= 0; i--) r = r * x + p[i];
+        return r;
+      },
+      // Fracción exacta p/q (q <= maxDen) o null
+      frac(x, maxDen = 1000) {
+        if (!Number.isFinite(x)) return null;
+        if (Math.abs(x) < 1e-12) return [0, 1];
+        for (let q = 1; q <= maxDen; q++) {
+          const p = Math.round(x * q);
+          if (Math.abs(x - p / q) < 1e-9 * Math.max(1, Math.abs(x))) return [p, q];
+        }
+        return null;
+      },
+      // Número con signo en LaTeX (con fracciones)
+      texNum(v) {
+        if (Math.abs(v) < 1e-12) return '0';
+        const fr = this.frac(v);
+        if (fr) {
+          const [p, q] = fr;
+          return q === 1 ? String(p) : (p < 0 ? '-' : '') + String.raw`\frac{${Math.abs(p)}}{${q}}`;
+        }
+        return String(Number(v.toFixed(4)));
+      },
+      absTex(v) { return this.texNum(Math.abs(v)); },
+      toLatex(p, varName = 'x') {
+        const clean = this.trim(p);
+        const terms = [];
+        for (let i = clean.length - 1; i >= 0; i--) {
+          const c = clean[i];
+          if (Math.abs(c) < 1e-9) continue;
+          const sign = c < 0 ? '-' : (terms.length > 0 ? '+' : '');
+          const coef = (i > 0 && Math.abs(Math.abs(c) - 1) < 1e-9) ? '' : this.absTex(c);
+          const pw = i === 0 ? '' : (i === 1 ? varName : `${varName}^{${i}}`);
+          terms.push(`${sign} ${coef}${pw}`);
+        }
+        return terms.length ? terms.join(' ').trim() : '0';
+      },
+      // Expresión para GeoGebra (corregido: nunca genera "*x^2" sin coeficiente)
+      toGgbExpr(p) {
+        const clean = this.trim(p);
+        let out = '';
+        for (let i = clean.length - 1; i >= 0; i--) {
+          const c = clean[i];
+          if (Math.abs(c) < 1e-9) continue;
+          const sign = c < 0 ? '-' : (out ? '+' : '');
+          const ab = Number(Math.abs(c).toFixed(8));
+          let t;
+          if (i === 0) t = String(ab);
+          else {
+            const pw = i === 1 ? 'x' : `x^${i}`;
+            t = Math.abs(ab - 1) < 1e-9 ? pw : `${ab}*${pw}`;
+          }
+          out += sign + t;
+        }
+        return out || '0';
+      }
+    };
+
+    function piLatex(K) {
+      if (Math.abs(K) < 1e-12) return '0';
+      const fr = Poly.frac(K);
+      if (!fr) return String(Number(K.toFixed(4))) + String.raw`\pi`;
+      const [p, q] = fr, ap = Math.abs(p), s = p < 0 ? '-' : '';
+      const num = ap === 1 ? '' : String(ap);
+      return q === 1 ? s + num + String.raw`\pi` : s + String.raw`\frac{${num}\pi}{${q}}`;
+    }
+    function piText(K) {
+      if (Math.abs(K) < 1e-12) return '0';
+      const fr = Poly.frac(K);
+      if (!fr) return Number(K.toFixed(4)) + 'π';
+      const [p, q] = fr, ap = Math.abs(p), s = p < 0 ? '-' : '';
+      const num = ap === 1 ? '' : String(ap);
+      return q === 1 ? s + num + 'π' : s + num + 'π/' + q;
+    }
+
+    // ==========================================
+    // 2. ESTADO Y UI
+    // ==========================================
+    const PRESETS = {
+      discos:     { f: [0, 0, 1],       g: [0],       a: 0, b: 2, c: 0 },
+      arandelas:  { f: [4],             g: [0, 0, 1], a: 0, b: 2, c: -1 },
+      cascarones: { f: [0, 0, 2, -1],   g: [0],       a: 0, b: 2, c: 0 }
+    };
+    let currentMethod = 'discos';
+    let currentView3D = 'solido';
+    let coeffsF = PRESETS.discos.f.slice();
+    let coeffsG = PRESETS.discos.g.slice();
+    let model = null;
+
+    const methodBtns = document.querySelectorAll('.tab-btn');
+    const degFSelect = document.getElementById('deg-f');
+    const degGSelect = document.getElementById('deg-g');
+    const groupG = document.getElementById('group-g');
+
+    function renderCoeffInputs(containerId, degree, valuesArr, onChange) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      for (let i = degree; i >= 0; i--) {
+        const val = valuesArr[i] !== undefined ? valuesArr[i] : (i === degree ? 1 : 0);
+        valuesArr[i] = val;
+        const item = document.createElement('div');
+        item.className = 'coeff-item';
+        const label = i === 0 ? '' : (i === 1 ? 'x' : `x<sup>${i}</sup>`);
+        item.innerHTML = `<input type="number" step="0.5" value="${val}"> <span>${label}</span>`;
+        item.querySelector('input').addEventListener('input', (e) => {
+          const v = parseFloat(e.target.value);
+          valuesArr[i] = Number.isFinite(v) ? v : 0;
+          onChange();
+        });
+        container.appendChild(item);
+      }
+      valuesArr.length = degree + 1;
+    }
+
+    function aplicarPreset(method) {
+      const p = PRESETS[method];
+      coeffsF = p.f.slice();
+      coeffsG = p.g.slice();
+      document.getElementById('lim-a').value = p.a;
+      document.getElementById('lim-b').value = p.b;
+      document.getElementById('eje-c').value = p.c;
+      degFSelect.value = coeffsF.length - 1;
+      degGSelect.value = coeffsG.length - 1;
+      renderCoeffInputs('coeffs-f', coeffsF.length - 1, coeffsF, actualizarTodo);
+      renderCoeffInputs('coeffs-g', coeffsG.length - 1, coeffsG, actualizarTodo);
+    }
+
+    function updateMethodUI() {
+      groupG.style.display = currentMethod === 'discos' ? 'none' : 'block';
+      document.getElementById('lbl-eje').textContent =
+        currentMethod === 'cascarones' ? 'Eje de giro (x = c)' : 'Eje de giro (y = c)';
+      aplicarPreset(currentMethod);
+      actualizarTodo();
+    }
+
+    methodBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        methodBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMethod = btn.dataset.method;
+        updateMethodUI();
+      });
+    });
+
+    degFSelect.addEventListener('change', () => {
+      renderCoeffInputs('coeffs-f', parseInt(degFSelect.value), coeffsF, actualizarTodo);
+      actualizarTodo();
+    });
+    degGSelect.addEventListener('change', () => {
+      renderCoeffInputs('coeffs-g', parseInt(degGSelect.value), coeffsG, actualizarTodo);
+      actualizarTodo();
+    });
+    ['lim-a', 'lim-b', 'eje-c'].forEach(id => document.getElementById(id).addEventListener('input', actualizarTodo));
+    document.getElementById('btn-calcular').addEventListener('click', actualizarTodo);
+
+    function mostrarError(msg) {
+      const el = document.getElementById('msg-error');
+      if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+      el.textContent = '⚠ ' + msg; el.style.display = 'block';
+    }
+
+    function renderMath() {
+      if (!window.renderMathInElement) return;
+      ['enunciado-texto', 'pasos-container'].forEach(id => {
+        renderMathInElement(document.getElementById(id), {
+          delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+          throwOnError: false
+        });
+      });
+    }
+
+    // ==========================================
+    // 3. MODELO MATEMÁTICO + VALIDACIONES
+    // ==========================================
+    function readNum(id, def) {
+      const v = parseFloat(document.getElementById(id).value);
+      return Number.isFinite(v) ? v : def;
+    }
+
+    function computeModel() {
+      let a = readNum('lim-a', 0), b = readNum('lim-b', 2);
+      const c = readNum('eje-c', 0);
+      let swapped = false;
+      if (a > b) { [a, b] = [b, a]; swapped = true; }
+      if (b - a < 1e-9) throw new Error('Los límites a y b deben ser distintos.');
+
+      const method = currentMethod;
+      const f = Poly.trim(coeffsF.slice());
+      const g = method === 'discos' ? [0] : Poly.trim(coeffsG.slice());
+
+      const N = 200;
+      let minFG = Infinity, minGc = Infinity, maxFc = -Infinity;
+      for (let i = 0; i <= N; i++) {
+        const x = a + (b - a) * i / N;
+        const fv = Poly.eval(f, x), gv = Poly.eval(g, x);
+        minFG = Math.min(minFG, fv - gv);
+        minGc = Math.min(minGc, gv - c);
+        maxFc = Math.max(maxFc, fv - c);
+      }
+      if (method !== 'discos' && minFG < -1e-9)
+        throw new Error('Se requiere f(x) ≥ g(x) en todo [a, b]. Intercambie las funciones o ajuste los límites.');
+
+      let axisAbove = false, radio = null, R = null, r = null, integrand, factor = 1;
+      if (method === 'discos') {
+        R = Poly.sub(f, [c]);
+        integrand = Poly.square(R);
+      } else if (method === 'arandelas') {
+        if (minGc >= -1e-9) { R = Poly.sub(f, [c]); r = Poly.sub(g, [c]); }
+        else if (maxFc <= 1e-9) { axisAbove = true; R = Poly.sub([c], g); r = Poly.sub([c], f); }
+        else throw new Error('El eje y = ' + c + ' atraviesa la región. Elija un eje que quede por debajo o por encima de toda la región.');
+        integrand = Poly.sub(Poly.square(R), Poly.square(r));
+      } else {
+        if (!(c <= a + 1e-12 || c >= b - 1e-12))
+          throw new Error('El eje x = ' + c + ' atraviesa la región. Use c ≤ a o c ≥ b.');
+        radio = c <= a + 1e-12 ? [-c, 1] : [c, -1];
+        integrand = Poly.mul(radio, Poly.sub(f, g));
+        factor = 2;
+      }
+
+      const anti = Poly.integrate(integrand);
+      const Fb = Poly.eval(anti, b), Fa = Poly.eval(anti, a);
+      const K = factor * (Fb - Fa);
+      return { method, a, b, c, f, g, R, r, radio, axisAbove, integrand, anti, Fa, Fb, factor, K, V: K * Math.PI, swapped, izq: c <= a + 1e-12 };
+    }
+
+    // ==========================================
+    // 4. PASO A PASO
+    // ==========================================
+    function calcular(m) {
+      const L = v => Poly.texNum(v), T = v => Poly.toLatex(v);
+      const P = v => v < 0 ? String.raw`\left(${L(v)}\right)` : L(v);
+      const A = L(m.a), B = L(m.b), C = L(m.c);
+      const fL = T(m.f), gL = T(m.g);
+      const pf = m.factor === 2 ? String.raw`2\pi` : String.raw`\pi`;
+      const swapNote = m.swapped
+        ? `<div style="margin-top:0.5rem;font-size:0.82rem;color:var(--warning);">Nota: se ordenaron los límites como $[${A}, ${B}]$.</div>` : '';
+      const enun = document.getElementById('enunciado-texto');
+      let pasos = [];
+
+      const evalStep = {
+        t: 'Evaluar en los límites (Teorema Fundamental del Cálculo)',
+        m: String.raw`V = ${pf}\left[F(${B}) - F(${A})\right] = ${pf}\left[${P(m.Fb)} - ${P(m.Fa)}\right] = ${piLatex(m.K)} \approx ${m.V.toFixed(4)}\ \text{u}^3`
+      };
+
+      if (m.method === 'discos') {
+        const eje = m.c === 0 ? 'el eje $x$ ($y = 0$)' : `la recta horizontal $y = ${C}$`;
+        enun.innerHTML = `Calcule el volumen del sólido generado al girar la región limitada por la curva $f(x) = ${fL}$, ${eje} y las rectas $x = ${A}$ y $x = ${B}$, alrededor de ${eje}, utilizando el <strong>Método de Discos</strong>.${swapNote}`;
+        pasos = [
+          { t: 'Identificar el radio del disco R(x)', m: String.raw`R(x) = f(x) - ${P(m.c)} = ${T(m.R)}` },
+          { t: 'Plantear la integral definida', m: String.raw`V = \pi\int_{${A}}^{${B}} [R(x)]^2\,dx = \pi\int_{${A}}^{${B}}\left(${T(m.R)}\right)^2dx` },
+          { t: 'Desarrollar el cuadrado del integrando', m: String.raw`V = \pi\int_{${A}}^{${B}}\left(${T(m.integrand)}\right)dx` },
+          { t: 'Hallar la antiderivada (regla de la potencia)', m: String.raw`V = \pi\left[${T(m.anti)}\right]_{${A}}^{${B}}` },
+          evalStep
+        ];
+      } else if (m.method === 'arandelas') {
+        const eje = m.c === 0 ? 'el eje $x$ ($y = 0$)' : `la recta horizontal $y = ${C}$`;
+        enun.innerHTML = `Determine el volumen del sólido formado al girar la región acotada por $f(x) = ${fL}$ y $g(x) = ${gL}$ en $[${A}, ${B}]$, alrededor de ${eje}, mediante el <strong>Método de Arandelas</strong>.${swapNote}`;
+        const radTxt = m.axisAbove
+          ? String.raw`R(x) = ${P(m.c)} - g(x) = ${T(m.R)}, \qquad r(x) = ${P(m.c)} - f(x) = ${T(m.r)}`
+          : String.raw`R(x) = f(x) - ${P(m.c)} = ${T(m.R)}, \qquad r(x) = g(x) - ${P(m.c)} = ${T(m.r)}`;
+        pasos = [
+          { t: 'Identificar radio exterior R(x) e interior r(x)' + (m.axisAbove ? ' (el eje queda por encima de la región)' : ''), m: radTxt },
+          { t: 'Plantear la integral de arandelas', m: String.raw`V = \pi\int_{${A}}^{${B}}\left([R(x)]^2-[r(x)]^2\right)dx = \pi\int_{${A}}^{${B}}\left[\left(${T(m.R)}\right)^2-\left(${T(m.r)}\right)^2\right]dx` },
+          { t: 'Expandir y simplificar el integrando', m: String.raw`V = \pi\int_{${A}}^{${B}}\left(${T(m.integrand)}\right)dx` },
+          { t: 'Calcular la antiderivada', m: String.raw`V = \pi\left[${T(m.anti)}\right]_{${A}}^{${B}}` },
+          evalStep
+        ];
+      } else {
+        const eje = m.c === 0 ? 'el eje $y$ ($x = 0$)' : `la recta vertical $x = ${C}$`;
+        enun.innerHTML = `Halle el volumen del sólido generado al rotar la región entre $f(x) = ${fL}$ y $g(x) = ${gL}$ en $[${A}, ${B}]$ alrededor de ${eje}, aplicando el <strong>Método de Cascarones Cilíndricos</strong>.${swapNote}`;
+        const h = Poly.sub(m.f, m.g);
+        pasos = [
+          { t: 'Definir el radio p(x) y la altura h(x) del cascarón',
+            m: String.raw`p(x) = ${m.izq ? String.raw`x - ${P(m.c)}` : String.raw`${P(m.c)} - x`} = ${T(m.radio)}, \qquad h(x) = f(x) - g(x) = ${T(h)}` },
+          { t: 'Plantear la integral de cascarones', m: String.raw`V = 2\pi\int_{${A}}^{${B}} p(x)\,h(x)\,dx = 2\pi\int_{${A}}^{${B}}\left(${T(m.radio)}\right)\left(${T(h)}\right)dx` },
+          { t: 'Multiplicar polinomios en el integrando', m: String.raw`V = 2\pi\int_{${A}}^{${B}}\left(${T(m.integrand)}\right)dx` },
+          { t: 'Integrar término a término', m: String.raw`V = 2\pi\left[${T(m.anti)}\right]_{${A}}^{${B}}` },
+          evalStep
+        ];
+      }
+
+      document.getElementById('pasos-container').innerHTML = pasos.map((p, i) => `
+        <div class="step-item">
+          <div class="step-title">Paso ${i + 1}: ${p.t}</div>
+          <div class="step-math">$$${p.m}$$</div>
+        </div>`).join('');
+
+      document.getElementById('vol-exacto').textContent = piText(m.K) + ' u³';
+      document.getElementById('vol-decimal').textContent = m.V.toFixed(4) + ' u³';
+      renderMath();
+    }
+
+    // ==========================================
+    // 5. VISOR 3D (Three.js r128)
+    // ==========================================
+    let scene, camera, renderer, solidGroup;
+    let isDragging = false, prevMouse = { x: 0, y: 0 };
+    let spherical = { radius: 9, theta: 0.65, phi: 1.05 };
+    let autoRotate = false;
+    const COLORS = { discos: 0x38bdf8, arandelas: 0x22c55e, cascarones: 0xa855f7 };
+
+    function updateCameraFromSpherical() {
+      const s = Math.sin(spherical.phi);
+      camera.position.set(
+        spherical.radius * s * Math.sin(spherical.theta),
+        spherical.radius * Math.cos(spherical.phi),
+        spherical.radius * s * Math.cos(spherical.theta));
+      camera.lookAt(0, 0, 0);
+    }
+
+    function init3D() {
+      const container = document.getElementById('canvas-3d-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090e1a);
+      camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+      updateCameraFromSpherical();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const l1 = new THREE.DirectionalLight(0xffffff, 0.9); l1.position.set(6, 10, 8); scene.add(l1);
+      const l2 = new THREE.DirectionalLight(0xf59e0b, 0.45); l2.position.set(-6, -5, -6); scene.add(l2);
+      const grid = new THREE.GridHelper(12, 12, 0x334155, 0x1e293b); grid.position.y = -3.4; scene.add(grid);
+
+      solidGroup = new THREE.Group();
+      scene.add(solidGroup);
+
+      container.addEventListener('pointerdown', e => {
+        isDragging = true; prevMouse = { x: e.clientX, y: e.clientY };
+        container.setPointerCapture(e.pointerId);
+      });
+      container.addEventListener('pointerup', () => { isDragging = false; });
+      container.addEventListener('pointermove', e => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevMouse.x, dy = e.clientY - prevMouse.y;
+        prevMouse = { x: e.clientX, y: e.clientY };
+        spherical.theta -= dx * 0.008;
+        spherical.phi = Math.max(0.15, Math.min(Math.PI - 0.15, spherical.phi - dy * 0.008));
+        updateCameraFromSpherical();
+      });
+      container.addEventListener('wheel', e => {
+        e.preventDefault();
+        spherical.radius = Math.max(3.5, Math.min(25, spherical.radius + e.deltaY * 0.005));
+        updateCameraFromSpherical();
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (!container.clientWidth) return;
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+      animate3D();
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (autoRotate) { spherical.theta += 0.008; updateCameraFromSpherical(); }
+      renderer.render(scene, camera);
+    }
+
+    function clearSolidGroup() {
+      while (solidGroup.children.length) {
+        const ch = solidGroup.children[0];
+        solidGroup.remove(ch);
+        ch.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => mt.dispose());
+        });
+      }
+    }
+
+    function buildSolid3D() {
+      if (!scene || !model) return;
+      clearSolidGroup();
+      const m = model, { a, b, c, f, g, method } = m;
+      const horiz = method !== 'cascarones';
+
+      const angleDeg = parseFloat(document.getElementById('slider-angulo').value) || 360;
+      const phi = angleDeg * Math.PI / 180;
+      const segs = Math.max(8, Math.round(48 * angleDeg / 360));
+      const extra = parseInt(document.getElementById('slider-extra').value, 10);
+      const color = COLORS[method];
+
+      const mat = new THREE.MeshPhongMaterial({ color, shininess: 60, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+      const ghost = new THREE.MeshPhongMaterial({ color, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
+      const hi = new THREE.MeshPhongMaterial({ color: 0xf59e0b, emissive: 0x78350f, shininess: 80, side: THREE.DoubleSide });
+      const wire = new THREE.MeshBasicMaterial({ color: 0x0f172a, wireframe: true, transparent: true, opacity: 0.12 });
+
+      // Malla de revolución a partir de un perfil [[radio, altura], ...] alrededor del eje de giro
+      const lathe = (profile, material, withWire) => {
+        const pts = profile.map(p => new THREE.Vector2(Math.max(p[0], 0), p[1]));
+        const geo = new THREE.LatheGeometry(pts, segs, 0, phi);
+        if (horiz) geo.rotateZ(-Math.PI / 2);          // eje de giro horizontal
+        const mesh = new THREE.Mesh(geo, material);
+        if (withWire) mesh.add(new THREE.Mesh(geo, wire));
+        return mesh;
+      };
+
+      const N = 48;
+      const xs = i => a + (b - a) * i / N;
+      let dim, axisPts;
+      let sliceProfile;                 // (x0, x1) -> perfil rectangular de una rebanada
+      let solidProfile = [];
+
+      if (horiz) {
+        const Ro = x => method === 'arandelas' ? Math.max(Math.abs(Poly.eval(f, x) - c), Math.abs(Poly.eval(g, x) - c)) : Math.abs(Poly.eval(f, x) - c);
+        const Ri = x => method === 'arandelas' ? Math.min(Math.abs(Poly.eval(f, x) - c), Math.abs(Poly.eval(g, x) - c)) : 0;
+        const xc = (a + b) / 2, h = x => x - xc;
+        let maxR = 0;
+        for (let i = 0; i <= N; i++) maxR = Math.max(maxR, Ro(xs(i)));
+        dim = Math.max(b - a, 2 * maxR, 1e-6);
+        for (let i = 0; i <= N; i++) solidProfile.push([Ro(xs(i)), h(xs(i))]);
+        for (let i = N; i >= 0; i--) solidProfile.push([Ri(xs(i)), h(xs(i))]);
+        solidProfile.push([Ro(xs(0)), h(xs(0))]);
+        sliceProfile = (x0, x1) => {
+          const xm = (x0 + x1) / 2, ro = Ro(xm), ri = Ri(xm);
+          return [[ri, h(x0)], [ro, h(x0)], [ro, h(x1)], [ri, h(x1)], [ri, h(x0)]];
+        };
+        axisPts = [new THREE.Vector3(-(b - a) / 2 * 1.3, 0, 0), new THREE.Vector3((b - a) / 2 * 1.3, 0, 0)];
+      } else {
+        const rad = x => Math.abs(x - c);
+        let ymin = Infinity, ymax = -Infinity;
+        for (let i = 0; i <= N; i++) {
+          const x = xs(i);
+          ymin = Math.min(ymin, Poly.eval(f, x), Poly.eval(g, x));
+          ymax = Math.max(ymax, Poly.eval(f, x), Poly.eval(g, x));
+        }
+        const yc = (ymin + ymax) / 2, H = ymax - ymin;
+        const rmax = Math.max(rad(a), rad(b));
+        dim = Math.max(H, 2 * rmax, 1e-6);
+        for (let i = 0; i <= N; i++) solidProfile.push([rad(xs(i)), Poly.eval(f, xs(i)) - yc]);
+        for (let i = N; i >= 0; i--) solidProfile.push([rad(xs(i)), Poly.eval(g, xs(i)) - yc]);
+        solidProfile.push([rad(xs(0)), Poly.eval(f, xs(0)) - yc]);
+        sliceProfile = (x0, x1) => {
+          const xm = (x0 + x1) / 2;
+          const rin = Math.min(rad(x0), rad(x1)), rout = Math.max(rad(x0), rad(x1));
+          const yt = Poly.eval(f, xm) - yc, yb = Poly.eval(g, xm) - yc;
+          return [[rin, yb], [rout, yb], [rout, yt], [rin, yt], [rin, yb]];
+        };
+        axisPts = [new THREE.Vector3(0, -H / 2 * 1.3 - 0.01, 0), new THREE.Vector3(0, H / 2 * 1.3 + 0.01, 0)];
+      }
+
+      // Eje de giro
+      solidGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(axisPts), new THREE.LineBasicMaterial({ color: 0xf59e0b })));
+
+      if (currentView3D === 'solido') {
+        solidGroup.add(lathe(solidProfile, mat, true));
+      } else if (currentView3D === 'riemann') {
+        const n = extra, dx = (b - a) / n;
+        for (let i = 0; i < n; i++) {
+          const x0 = a + i * dx, x1 = x0 + dx;
+          const pad = dx * 0.03;
+          solidGroup.add(lathe(sliceProfile(x0 + pad, x1 - pad), mat, false));
+        }
+      } else {
+        const n = 24, dx = (b - a) / n;
+        const idx = Math.round((extra / 100) * (n - 1));
+        for (let i = 0; i < n; i++) {
+          const x0 = a + i * dx, x1 = x0 + dx;
+          solidGroup.add(lathe(sliceProfile(x0, x1), i === idx ? hi : ghost, false));
+        }
+      }
+
+      solidGroup.scale.setScalar(5.5 / dim);   // autoescala para cualquier tamaño de sólido
+    }
+
+    // ==========================================
+    // 6. GEOGEBRA
+    // ==========================================
+    let ggbApi = null, ggbReady = false, ggbSyncTimer = null;
+
+    function setGgbStatus(text) {
+      const el = document.getElementById('ggb-status-msg');
+      if (el) el.textContent = text;
+    }
+
+    function initGeoGebra() {
+      const container = document.getElementById('ggb-container');
+      if (typeof GGBApplet === 'undefined') {
+        setGgbStatus('No se pudo cargar GeoGebra (verifique la conexión a internet). El resto del simulador funciona igual.');
+        return;
+      }
+      const params = {
+        appName: 'classic',
+        width: Math.max(320, (container.clientWidth || 520) - 2),
+        height: 360,
+        showToolBar: false,
+        showAlgebraInput: false,
+        showMenuBar: false,
+        enableRightClick: true,
+        showResetIcon: false,
+        appletOnLoad(api) {
+          ggbApi = api; ggbReady = true;
+          try { ggbApi.setErrorDialogsActive(false); } catch (_) {}
+          syncGeoGebra();
+        }
+      };
+      try { new GGBApplet(params, true).inject('ggb-applet'); }
+      catch (e) { setGgbStatus('No se pudo iniciar GeoGebra: ' + e.message); }
+    }
+
+    function safeDeleteObj(name) {
+      try { if (ggbApi.exists(name)) ggbApi.deleteObject(name); } catch (_) {}
+    }
+    function tryEval(cmd) {
+      try { return Boolean(ggbApi.evalCommand(cmd)); } catch (_) { return false; }
+    }
+
+    function syncGeoGebra() {
+      if (!ggbApi || !ggbReady || !model) return;
+      const m = model, { a, b, c, f, g, method } = m;
+      try { ggbApi.setErrorDialogsActive(false); } catch (_) {}
+
+      ['reg', 'eje', 'f', 'g', 'a', 'b', 'c'].forEach(safeDeleteObj);
+
+      tryEval(`a = ${a}`); tryEval(`b = ${b}`); tryEval(`c = ${c}`);
+
+      tryEval(`f(x) = ${Poly.toGgbExpr(f)}`);
+      if (ggbApi.exists('f')) { ggbApi.setColor('f', 20, 184, 166); ggbApi.setLineThickness('f', 4); }
+
+      if (method !== 'discos') {
+        tryEval(`g(x) = ${Poly.toGgbExpr(g)}`);
+        if (ggbApi.exists('g')) { ggbApi.setColor('g', 56, 189, 248); ggbApi.setLineThickness('g', 3); }
+      }
+
+      tryEval(method === 'cascarones' ? 'eje: x = c' : 'eje: y = c');
+      if (ggbApi.exists('eje')) { ggbApi.setColor('eje', 245, 158, 11); ggbApi.setLineThickness('eje', 4); }
+
+      // Región sombreada (entre f y g, o entre f y el eje y = c en discos)
+      const lower = x => method === 'discos' ? c : Poly.eval(g, x);
+      const S = 40, top = [], bot = [];
+      let xmin = Math.min(0, a), xmax = Math.max(0, b), ymin = 0, ymax = 0;
+      for (let i = 0; i <= S; i++) {
+        const x = a + (b - a) * i / S, yt = Poly.eval(f, x), yb = lower(x);
+        top.push(`(${x.toFixed(4)}, ${yt.toFixed(4)})`);
+        bot.push(`(${x.toFixed(4)}, ${yb.toFixed(4)})`);
+        ymin = Math.min(ymin, yt, yb); ymax = Math.max(ymax, yt, yb);
+      }
+      if (method === 'cascarones') { xmin = Math.min(xmin, c); xmax = Math.max(xmax, c); }
+      else { ymin = Math.min(ymin, c); ymax = Math.max(ymax, c); }
+
+      tryEval(`reg = Polygon({${[...top, ...bot.reverse()].join(', ')}})`);
+      if (ggbApi.exists('reg')) {
+        ggbApi.setColor('reg', 34, 197, 94);
+        ggbApi.setFilling('reg', 0.35);
+        try { ggbApi.setLabelVisible('reg', false); } catch (_) {}
+      }
+
+      const px = (xmax - xmin) * 0.15 || 1, py = (ymax - ymin) * 0.15 || 1;
+      try { ggbApi.setCoordSystem(xmin - px, xmax + px, ymin - py, ymax + py); } catch (_) {}
+      setGgbStatus('Enviado a GeoGebra: f, ' + (method === 'discos' ? '' : 'g, ') + 'a, b, c, el eje de giro y la región.');
+    }
+
+    function scheduleGeoGebraSync() {
+      clearTimeout(ggbSyncTimer);
+      ggbSyncTimer = setTimeout(syncGeoGebra, 350);
+    }
+    document.getElementById('btn-sync-ggb').addEventListener('click', syncGeoGebra);
+
+    // ==========================================
+    // 7. CONTROLES 3D
+    // ==========================================
+    const viewBtns = document.querySelectorAll('[data-view]');
+    const sliderAngulo = document.getElementById('slider-angulo');
+    const sliderExtra = document.getElementById('slider-extra');
+    const lblAngulo = document.getElementById('lbl-angulo');
+    const lblExtra = document.getElementById('lbl-extra');
+    const extraWrap = document.getElementById('slider-extra-wrap');
+
+    function syncExtraLabel() {
+      lblExtra.innerHTML = currentView3D === 'diferencial'
+        ? `Posición del diferencial: <strong>${sliderExtra.value}%</strong>`
+        : `Particiones Riemann (n): <strong>${sliderExtra.value}</strong>`;
+    }
+
+    viewBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        viewBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentView3D = btn.dataset.view;
+        extraWrap.style.display = currentView3D === 'solido' ? 'none' : 'block';
+        if (currentView3D === 'riemann') { sliderExtra.min = 4; sliderExtra.max = 60; sliderExtra.value = 16; }
+        if (currentView3D === 'diferencial') { sliderExtra.min = 0; sliderExtra.max = 100; sliderExtra.value = 50; }
+        syncExtraLabel();
+        buildSolid3D();
+      });
+    });
+
+    sliderAngulo.addEventListener('input', () => { lblAngulo.textContent = `${sliderAngulo.value}°`; buildSolid3D(); });
+    sliderExtra.addEventListener('input', () => { syncExtraLabel(); buildSolid3D(); });
+
+    const btnAutorotate = document.getElementById('btn-autorotate');
+    btnAutorotate.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      btnAutorotate.textContent = `Auto-girar: ${autoRotate ? 'ON' : 'OFF'}`;
+      btnAutorotate.classList.toggle('active', autoRotate);
+    });
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      spherical = { radius: 9, theta: 0.65, phi: 1.05 };
+      if (camera) updateCameraFromSpherical();
+    });
+
+    // ==========================================
+    // 8. ACTUALIZACIÓN GENERAL E INICIO
+    // ==========================================
+    function actualizarTodo() {
+  try {
+    model = computeModel();
+    mostrarError('');
+  } catch (e) {
+    mostrarError(e.message);
+    return;
+  }
+  try { calcular(model); }
+  catch (e) { console.error('Error en el paso a paso:', e); mostrarError('Error al generar el procedimiento: ' + e.message); }
+  try { buildSolid3D(); } catch (e) { console.error('Error 3D:', e); }
+  scheduleGeoGebraSync();
+}
+
+    window.addEventListener('DOMContentLoaded', () => {
+      aplicarPreset('discos');
+      try { init3D(); }
+      catch (err) {
+        console.error('No se pudo iniciar WebGL/Three.js:', err);
+        document.getElementById('canvas-3d-container').insertAdjacentHTML('beforeend',
+          '<div style="padding:1rem;color:#f87171;font-size:0.85rem;">No se pudo iniciar el visor 3D (revise la conexión o WebGL).</div>');
+      }
+      initGeoGebra();
+      actualizarTodo();
+    });
+    // Respaldo: si KaTeX terminó de cargar después, vuelve a renderizar las fórmulas
+    window.addEventListener('load', renderMath);
+  </script>
+</body>
+</html>
